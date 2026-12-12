@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BD Director Dashboard</title>
+<meta name="claude:search" content="A live share price dashboard for a business development director at an oil and gas exploration company. It shows the company's PSX share price against its last day close, a chart of today's move for every company in its sector and related sectors, the latest PSX company notices with links to the filed documents, the Brent crude oil price, the National Bank exchange rates and KIBOR bid and offer for the day, and PSX indices. Navy band, white rows, green and red price moves; works on a phone.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a trading-desk screen for one executive: calm, exact, numbers first.
+   IDEA: the exchange quote board, with Mari's own row lifted out and made huge.
+   PICTURE: Mari's price in the navy band, then one chart of today's move for every sector company.
+   COLOUR and TYPE: Mari navy ground, white rows, green up / red down only; IBM Plex Sans, condensed for figures.
+   LAYOUT: band with price and ranges; chart; three sector boards; index strip. One column on a phone. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#eef1f5,#0c131c);--card:light-dark(#fff,#141d28);--line:light-dark(#e1e6ec,#233040);
+  --ink:light-dark(#0f1b2a,#e8eef5);--ink2:light-dark(#566577,#9fb0c2);--ink3:light-dark(#7c8a99,#7f91a4);
+  --navy:#0b2a4a;--navy2:#123a63;--brand:#00a651;
+  --up:light-dark(#0b8a3c,#3ccf6e);--down:light-dark(#cf3232,#ff6b6b);--flat:var(--ink3);
+  --upbg:light-dark(#e3f4ea,#12301e);--downbg:light-dark(#fbe7e7,#3a1717);
+  --mari:light-dark(#fff7d6,#2c2712)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+.num,.fig-n{font-family:"IBM Plex Sans Condensed","IBM Plex Sans",sans-serif;font-variant-numeric:tabular-nums}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(4vw,16px)}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #7fc3ff;outline-offset:2px}
+
+/* Band */
+.band{background:linear-gradient(160deg,var(--navy),var(--navy2));color:#fff;padding:14px 0 26px}
+.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.who{flex:1;font-size:14px;color:#c9d7e6}
+.who b{color:#fff;font-weight:600}
+.pill{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;padding:4px 11px;border-radius:999px;background:rgba(255,255,255,.1)}
+.pill i{width:8px;height:8px;border-radius:50%;background:#9fb0c2}
+.pill.live i{background:#3ce07a;animation:pulse 1.6s infinite}
+.pill.snap i{background:#fbb315}
+@keyframes pulse{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.pill.live i{animation:none}}
+.btn{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;font-size:14px}
+.btn:disabled{opacity:.6}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;margin-top:22px;align-items:end}
+@media (max-width:760px){.hero{grid-template-columns:1fr;gap:18px}}
+.lbl{font-size:14px;color:#c9d7e6}
+.price{font-size:clamp(52px,11vw,88px);font-weight:700;line-height:1;letter-spacing:-1.5px;margin:6px 0 8px}
+.price small{font-size:.3em;font-weight:600;color:#c9d7e6;letter-spacing:0;margin-right:6px;vertical-align:.9em}
+.chg{display:inline-flex;align-items:center;gap:8px;font-size:20px;font-weight:700;padding:4px 12px;border-radius:10px;white-space:nowrap}
+.chg.up{background:rgba(60,224,122,.16);color:#6ff0a0}.chg.down{background:rgba(255,107,107,.16);color:#ff9a9a}.chg.flat{background:rgba(255,255,255,.1)}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
+.fact{background:rgba(255,255,255,.07);border-radius:12px;padding:10px 12px}
+.fact span{display:block;font-size:13px;color:#c9d7e6}
+.fact b{font-size:22px;font-weight:700;white-space:nowrap}
+.finding{font-size:clamp(20px,2.6vw,28px);line-height:1.2;font-weight:600;text-wrap:balance;margin:0 0 16px}
+.rng{font-size:13px;color:#c9d7e6;margin-top:14px}
+.rng .t{position:relative;height:8px;border-radius:4px;background:rgba(255,255,255,.18);margin:8px 0 5px}
+.rng .k{position:absolute;top:50%;width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid var(--brand);transform:translate(-50%,-50%)}
+.rng .c{position:absolute;top:-5px;bottom:-5px;width:2px;background:#c9d7e6}
+.rng .e{display:flex;justify-content:space-between}
+
+/* Sections */
+main{padding:22px 0 40px}
+h2{font-size:22px;margin:26px 0 4px;line-height:1.2}
+.sub{color:var(--ink2);font-size:14px;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.fig{position:relative}
+.fig svg{display:block;width:100%}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--ink2);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.boards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media (max-width:1000px){.boards{grid-template-columns:1fr 1fr}}
+@media (max-width:680px){.boards{grid-template-columns:1fr}}
+.board h3{font-size:17px;margin:0}
+.board .note{font-size:13px;color:var(--ink2);margin:2px 0 8px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:11px 8px;border-top:1px solid var(--line);margin:0 -8px;border-radius:10px}
+.row.me{background:var(--mari);border-top-color:transparent}
+.row .n{font-weight:600}
+.row .s{font-size:12px;color:var(--ink3);margin-left:6px;font-weight:500}
+.row .p{text-align:right;font-weight:700;font-size:19px}
+.row .lc{font-size:13px;color:var(--ink2)}
+.row .d{text-align:right;font-size:14px;font-weight:600;white-space:nowrap}
+.up{color:var(--up)}.down{color:var(--down)}.flat{color:var(--flat)}
+.mini{grid-column:1/-1;position:relative;height:5px;border-radius:3px;background:var(--line);margin-top:6px}
+.mini b{position:absolute;top:50%;width:9px;height:9px;border-radius:50%;background:var(--ink);transform:translate(-50%,-50%)}
+.mini i{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink3)}
+.stale{font-size:11px;color:var(--down);font-weight:600;margin-left:6px}
+.idx{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:560px){.idx{grid-template-columns:1fr}}
+.idx .card b{display:block;font-size:24px}
+.idx .card span{font-size:14px;color:var(--ink2)}
+.idx .card span.up{color:var(--up)}.idx .card span.down{color:var(--down)}
+.src{font-size:13px;color:var(--ink3);margin-top:22px;line-height:1.6}
+/* Rates */
+.kpis{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(4,minmax(0,1fr));gap:10px;margin-top:22px;padding-top:18px;border-top:1px solid rgba(255,255,255,.14)}
+@media (max-width:1000px){.kpis{grid-template-columns:1fr 1fr}.kpi.brent{grid-column:1/-1}}
+.kpi.brent{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:center}
+.kpi.brent .bx b small{font-size:.6em;color:#c9d7e6;margin-right:3px}
+.kpi.brent .bc{font-size:14px;font-weight:700;white-space:nowrap}
+.kpi.brent .bc.up{color:#6ff0a0}.kpi.brent .bc.down{color:#ff9a9a}
+.kpi.brent svg{display:block;width:100%;height:46px}
+.kpi{background:rgba(255,255,255,.07);border-radius:12px;padding:10px 12px}
+.kpi span{display:block;font-size:13px;color:#c9d7e6}
+.kpi b{font-size:22px;font-weight:700;white-space:nowrap}
+.kpi em{display:block;font-style:normal;font-size:12px;color:#c9d7e6}
+.rates{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;align-items:start}
+@media (max-width:860px){.rates{grid-template-columns:1fr}}
+.rates h3{font-size:17px;margin:0}
+.rates .note{font-size:13px;color:var(--ink2);margin:2px 0 10px}
+table.t{width:100%;border-collapse:collapse;font-size:15px}
+table.t th{font-size:12px;font-weight:600;color:var(--ink3);text-align:right;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.t th:first-child,table.t td:first-child{text-align:left}
+table.t td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+table.t td:first-child{white-space:normal}
+table.t td b{font-weight:700}
+table.t .c{font-size:12px;color:var(--ink3);margin-left:6px;font-weight:500}
+table.t tr.hl td{background:var(--mari)}
+table.t td.d{font-size:13px;font-weight:600}
+.more{margin-top:10px;font-size:14px}
+.more summary{cursor:pointer;color:var(--ink2);min-height:44px;display:flex;align-items:center}
+.warn{font-size:13px;background:var(--mari);border-radius:8px;padding:6px 10px;margin:0 0 10px}
+/* Notices */
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.chips button{border:1px solid var(--line);background:var(--card);border-radius:999px;min-height:40px;padding:0 14px;font-size:14px;cursor:pointer;color:var(--ink2)}
+.chips button[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}
+.notices{padding:4px 16px}
+a.nt{display:grid;grid-template-columns:86px minmax(0,1fr) auto;gap:2px 14px;align-items:center;padding:12px 8px;margin:0 -8px;border-top:1px solid var(--line);color:inherit;text-decoration:none;border-radius:10px}
+a.nt:first-child{border-top:0}
+a.nt:hover{background:var(--bg)}
+a.nt.me{background:var(--mari)}
+a.nt .dt{font-size:13px;color:var(--ink2);line-height:1.3}
+a.nt .co{font-size:12px;font-weight:700;letter-spacing:.3px;color:var(--ink3)}
+a.nt .ti{font-weight:600;line-height:1.35}
+a.nt .ca{font-size:12px;color:var(--ink3);font-weight:500}
+a.nt .go{font-size:13px;font-weight:600;color:var(--navy2);white-space:nowrap}
+:root[data-theme=dark] a.nt .go{color:#9fd0ff}
+@media (prefers-color-scheme:dark){a.nt .go{color:#9fd0ff}}
+a.nt .new{display:inline-block;font-size:11px;font-weight:700;background:var(--brand);color:#fff;border-radius:6px;padding:0 6px;margin-left:6px;vertical-align:1px}
+@media (max-width:560px){a.nt{grid-template-columns:minmax(0,1fr) auto}a.nt .dt{grid-column:1/-1;display:flex;gap:8px}}
+/* Phone */
+.jump{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.jump .wrap{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-top:8px;padding-bottom:8px}
+.jump .wrap::-webkit-scrollbar{display:none}
+.jump a{flex:none;font-size:14px;font-weight:600;color:var(--ink2);text-decoration:none;padding:8px 12px;border-radius:999px;min-height:40px;display:flex;align-items:center}
+.jump a.on{background:var(--navy);color:#fff}
+section[id],h2[id]{scroll-margin-top:64px}
+.ntmore{display:none;width:100%;min-height:44px;border:0;border-top:1px solid var(--line);background:none;font-size:14px;font-weight:600;color:var(--ink2);cursor:pointer}
+@media (max-width:560px){
+  body{font-size:15px}
+  .band{padding:10px 0 20px}
+  .who .role{display:none}
+  .btn{padding:0 10px;min-width:44px}
+  .btn .bl{display:none}
+  .hero{margin-top:14px}
+  .facts{gap:8px}.fact{padding:8px 10px}.fact b{font-size:18px}
+  .kpi b{font-size:19px}
+  h2{font-size:20px;margin-top:22px}
+  .card{padding:14px 12px;border-radius:14px}
+  table.t{font-size:14px}
+  table.t th,table.t td{padding:8px 5px}
+  table.t .c{display:block;margin-left:0}
+  #notices.short a.nt:nth-child(n+7){display:none}
+  #notices.short + .ntmore,#notices.short .ntmore{display:block}
+  .row .p{font-size:17px}
+}
+.tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:7px 10px;border-radius:8px;opacity:0;transition:opacity .1s;max-width:240px}
+</style>
+</head>
+<body>
+<section class="band" id="top">
+  <div class="wrap">
+    <div class="bar">
+      <div class="who"><b>Mari Energies</b><span class="role"> · Business Development</span> · <span id="dt"></span></div>
+      <span class="pill" id="pill"><i></i><span>Loading</span></span>
+      <button class="btn" id="refresh" aria-label="Refresh prices">↻<span class="bl"> Refresh</span></button>
+    </div>
+    <div class="hero">
+      <div>
+        <div class="lbl">MARI share price · Pakistan Stock Exchange</div>
+        <div class="price num" aria-live="polite"><small>PKR</small><span id="price">—</span></div>
+        <span class="chg num" id="chg">—</span>
+        <div class="facts num">
+          <div class="fact"><span>Last day close</span><b id="ldcp">—</b></div>
+          <div class="fact"><span>Open</span><b id="open">—</b></div>
+          <div class="fact"><span>Volume</span><b id="vol">—</b></div>
+        </div>
+      </div>
+      <div>
+        <p class="finding" id="finding">Fetching prices from PSX…</p>
+        <div class="rng num" id="dayR"></div>
+        <div class="rng num" id="wkR"></div>
+      </div>
+    </div>
+    <div class="kpis num" id="kpis" aria-label="Brent crude, rupee and money market today"></div>
+  </div>
+</section>
+
+<nav class="jump" aria-label="Sections"><div class="wrap">
+  <a href="#top" class="on">Mari</a><a href="#s-move">Today's move</a><a href="#s-notices">Notices</a><a href="#s-sector">Sector prices</a><a href="#s-rates">FX &amp; KIBOR</a><a href="#s-idx">Indices</a>
+</div></nav>
+<main class="wrap">
+  <h2 id="s-move">Today's move by company</h2>
+  <p class="sub">Change from last day close, %, for Mari's sector and the sectors it sells to.</p>
+  <div class="card fig"><div id="chart"></div>
+    <div class="legend"><span><i style="background:var(--up)"></i>Up</span><span><i style="background:var(--down)"></i>Down</span><span><i style="background:var(--mari);outline:1px solid var(--ink3)"></i>Mari Energies</span></div>
+  </div>
+
+  <h2 id="s-notices">PSX notices</h2>
+  <p class="sub">Latest announcements filed on PSX. Tap one to open the actual document on the PSX website.</p>
+  <div class="chips" id="ntChips" role="group" aria-label="Filter notices"></div>
+  <div class="card notices short" id="notices"></div>
+
+  <h2 id="s-sector">Sector share prices</h2>
+  <p class="sub">Price now, last day close, and where the price sits in today's range (tick = last close).</p>
+  <div class="boards" id="boards"></div>
+
+  <h2 id="s-rates">Rupee and money market</h2>
+  <p class="sub">National Bank of Pakistan exchange rates and KIBOR (Karachi Interbank Offered Rate) for the day.</p>
+  <div class="rates">
+    <div class="card" id="fx"></div>
+    <div class="card" id="kibor"></div>
+  </div>
+
+  <h2 id="s-idx">Market indices</h2>
+  <p class="sub">KSE-100, All Share and the Oil &amp; Gas index.</p>
+  <div class="idx" id="idx"></div>
+
+  <p class="src" id="src"></p>
+</main>
+<div class="tip" id="tip" role="tooltip"></div>
+
+<script>
+{
+// Snapshot from PSX, shown when the live feed cannot be reached (file opened directly, or a host without the feed).
+const SNAPSHOT = {"groups":[{"id":"ep","name":"Oil & gas exploration","note":"Mari's own PSX sector","symbols":["MARI","OGDC","PPL","POL"]},{"id":"mkt","name":"Gas & fuel marketing","note":"Includes Mari's gas buyers SNGPL and SSGC","symbols":["SNGP","SSGC","PSO","APL"]},{"id":"ref","name":"Refineries","note":"Crude buyers","symbols":["ATRL","NRL","PRL"]}],"quotes":{"OGDC":{"symbol":"OGDC","name":"Oil & Gas Development Company Limited","short":"OGDCL","sector":"OIL & GAS EXPLORATION COMPANIES","price":291.89,"ldcp":291.62,"change":0.27,"changePct":0.09,"open":292.62,"volume":434934,"day":{"low":289.44,"high":292.65},"week52":{"low":250,"high":352},"asOf":"Fri, Dec 11, 2026 1:55 PM","notices":[{"date":"Nov 23, 2026","t":1795417200000,"title":"Credit of First Interim Cash Dividend (D-100)","cat":"Others","url":"https://dps.psx.com.pk/download/document/289733.pdf","kind":"PDF"},{"date":"Nov 11, 2026","t":1794380400000,"title":"GAS/CONDENSATE DISCOVERY AT BITRISIM NORTHWEST-1 EXPLORATORY WELL, DISTRICT KHAIRPUR, SINDH","cat":"Others","url":"https://dps.psx.com.pk/download/document/288951.pdf","kind":"PDF"},{"date":"Nov 6, 2026","t":1793948400000,"title":"Dissemination of Video Recording of Corporate Briefing Session","cat":"Others","url":"https://dps.psx.com.pk/download/image/288835-1.gif","kind":"Image"},{"date":"Nov 5, 2026","t":1793862000000,"title":"General Meetings / Briefing Sessions REVOKED","cat":"Board Meetings","url":"https://dps.psx.com.pk/download/document/288704.pdf","kind":"PDF"},{"date":"Nov 5, 2026","t":1793862000000,"title":"Corporate Briefing Session Presentation","cat":"Others","url":"https://dps.psx.com.pk/download/document/288709.pdf","kind":"PDF"},{"date":"Nov 3, 2026","t":1793689200000,"title":"Notice of Corporate Briefing Session","cat":"Others","url":"https://dps.psx.com.pk/download/document/288544.pdf","kind":"PDF"},{"date":"Oct 30, 2026","t":1793343600000,"title":"Transmission of Quarterly Report for the Period Ended September 30, 2026","cat":"Financial Results","url":"https://dps.psx.com.pk/download/document/288050.pdf","kind":"PDF"},{"date":"Oct 30, 2026","t":1793343600000,"title":"Financial Results for the Quarter Ended September 30, 2026","cat":"Financial Results","url":"https://dps.psx.com.pk/download/document/287865.pdf","kind":"PDF"}]},"MARI":{"symbol":"MARI","name":"Mari Energies Limited","short":"Mari Energies","sector":"OIL & GAS EXPLORATION COMPANIES","price":696,"ldcp":697.02,"change":-1.02,"changePct":-0.15,"open":697.02,"volume":101223,"day":{"low":694,"high":700.85},"week52":{"low":544.56,"high":761.9},"asOf":"Fri, Dec 11, 2026 1:07 PM","notices":[{"date":"Dec 11, 2026","t":1796972400000,"title":"Notice of Corporate Briefing Session","cat":"Others","url":"https://dps.psx.com.pk/download/document/290922.pdf","kind":"PDF"},{"date":"Dec 3, 2026","t":1796281200000,"title":"Material Information","cat":"Others","url":"https://dps.psx.com.pk/download/document/290546.pdf","kind":"PDF"},{"date":"Nov 13, 2026","t":1794553200000,"title":"Copper-Gold Discovery At The East Siah Diq (ESD-1) Target, Chagai, Balochistan, Pakistan","cat":"Others","url":"https://dps.psx.com.pk/download/document/289144.pdf","kind":"PDF"},{"date":"Oct 30, 2026","t":1793343600000,"title":"Transmission of Quarterly Report for the Period Ended September 30, 2026","cat":"Financial Results","url":"https://dps.psx.com.pk/download/document/288151.pdf","kind":"PDF"},{"date":"Oct 29, 2026","t":1793257200000,"title":"Financial Results for the Quarter Ended on September 30, 2026","cat":"Financial Results","url":"https://dps.psx.com.pk/download/document/287697.pdf","kind":"PDF"},{"date":"Oct 21, 2026","t":1792566000000,"title":"Notice of Board of Directors Meeting","cat":"Board Meetings","url":"https://dps.psx.com.pk/download/document/286377.pdf","kind":"PDF"},{"date":"Oct 7, 2026","t":1791356400000,"title":"Dissemination Of Video Recording Of Corporate Briefing Session","cat":"Others","url":"https://dps.psx.com.pk/download/image/284982-1.gif","kind":"Image"},{"date":"Oct 5, 2026","t":1791183600000,"title":"Results of Emergent Board Meeting","cat":"Board Meetings","url":"https://dps.psx.com.pk/download/document/284451.pdf","kind":"PDF"}]},"PPL":{"symbol":"PPL","name":"Pakistan Petroleum Limited","short":"PPL","sector":"OIL & GAS EXPLORATION COMPANIES","price":207.82,"ldcp":207.45,"change":0.37,"changePct":0.18,"open":208.49,"volume":453883,"day":{"low":206.52,"high":208.49},"week52":{"low":186.9,"high":284.6},"asOf":"Fri, Dec 11, 2026 1:55 PM","notices":[{"date":"Nov 30, 2026","t":1796022000000,"title":"Appointment of a Director, Dr Muhammad Fakhre Alam","cat":"Others","url":"https://dps.psx.com.pk/download/document/290322.pdf","kind":"PDF"},{"date":"Nov 25, 2026","t":1795590000000,"title":"Credit of 1st Interim Dividend 2027","cat":"Others","url":"https://dps.psx.com.pk/download/document/289997.pdf","kind":"PDF"},{"date":"Nov 13, 2026","t":1794553200000,"title":"Corporate Briefing Session 2026","cat":"Others","url":"https://dps.psx.com.pk/download/image/289148-1.gif","kind":"Image"},{"date":"Nov 10, 2026","t":1794294000000,"title":"Credit of Final Cash Dividend 2025-26","cat":"Others","url":"https://dps.psx.com.pk/download/document/288915.pdf","kind":"PDF"},{"date":"Nov 10, 2026","t":1794294000000,"title":"Presentation of Corporate Briefing Session 2026","cat":"Others","url":"https://dps.psx.com.pk/download/document/288852.pdf","kind":"PDF"},{"date":"Oct 30, 2026","t":1793343600000,"title":"Transmission of Quarterly Report for the Period Ended 30 September 2026","cat":"Financial Results","url":"https://dps.psx.com.pk/download/document/287983.pdf","kind":"PDF"},{"date":"Oct 29, 2026","t":1793257200000,"title":"Financial Results for the Quarter Ended 30 September 2026","cat":"Financial Results","url":"https://dps.psx.com.pk/download/document/287566.pdf","kind":"PDF"},{"date":"Oct 27, 2026","t":1793084400000,"title":"Resolutions Passed at the Annual General Meeting 2026","cat":"Board Meetings","url":"https://dps.psx.com.pk/download/document/287063.pdf","kind":"PDF"}]},"POL":{"symbol":"POL","name":"Pakistan Oilfields Limited","short":"Pakistan Oilfields","sector":"OIL & GAS EXPLORATION COMPANIES","price":666.4,"ldcp":663.58,"change":2.82,"changePct":0.43,"open":665.09,"volume":31458,"day":{"low":664.5,"high":666.48},"week52":{"low":600.06,"high":770.49},"asOf":"Fri, Dec 11, 2026 1:55 PM","notices":[{"date":"Dec 10, 2026","t":1796886000000,"title":"Disclosure of Interest by a Director CEO, or Executive of a listed company and their Spouses and the Substantial Shareholders u/c 5.6.1.(d) of PSX Regulations","cat":"Others","url":"https://dps.psx.com.pk/download/document/290865.pdf","kind":"PDF"},{"date":"Dec 8, 2026","t":1796713200000,"title":"Disclosure of Interest by a Director CEO, or Executive of a listed company and their Spouses and the Substantial Shareholders u/c 5.6.1.(d) of PSX Regulations","cat":"Others","url":"https://dps.psx.com.pk/download/document/290735.pdf","kind":"PDF"},{"date":"Nov 19, 2026","t":1795071600000,"title":"Dissemination Of Video Recording Of Corporate Briefing Session","cat":"Others","url":"https://dps.psx.com.pk/download/document/289509.pdf","kind":"PDF"},{"date":"Nov 16, 2026","t":1794812400000,"title":"Presentation of Corporate Briefing Session","cat":"Others","url":"https://dps.psx.com.pk/download/document/289241.pdf","kind":"PDF"},{"date":"Nov 11, 2026","t":1794380400000,"title":"Notice of Corporate Briefing Session","cat":"Others","url":"https://dps.psx.com.pk/download/document/288961.pdf","kind":"PDF"},{"date":"Oct 30, 2026","t":1793343600000,"title":"Transmission of Quarterly Financial Statements for the Period Ended September 30, 2026","cat":"Financial Results","url":"https://dps.psx.com.pk/download/document/287836.pdf","kind":"PDF"},{"date":"Oct 20, 2026","t":1792479600000,"title":"Financial Results for the three months ended September 30, 2026","cat":"Financial Results","url":"https://dps.psx.com.pk/download/document/286079.pdf","kind":"PDF"},{"date":"Oct 19, 2026","t":1792393200000,"title":"Certified true copy of Agenda items resolved in the 75th Annual General Meeting held on October 19, 2026","cat":"Board Meetings","url":"https://dps.psx.com.pk/download/document/285994.pdf","kind":"PDF"}]},"SSGC":{"symbol":"SSGC","name":"Sui Southern Gas Company Limited","short":"SSGC","sector":"OIL & GAS MARKETING COMPANIES","price":22.92,"ldcp":22.92,"change":0,"changePct":0,"open":23,"volume":477405,"day":{"low":22.9,"high":23.18},"week52":{"low":19.02,"high":42.8},"asOf":"Fri, Dec 11, 2026 1:55 PM","notices":[{"date":"Nov 30, 2026","t":1796022000000,"title":"Transmission of Quarterly Report for the Period Ended 30 September 2026","cat":"Financial Results","url":"https://dps.psx.com.pk/download/document/290308.pdf","kind":"PDF"},{"date":"Nov 30, 2026","t":1796022000000,"title":"Financial Results for the Quarter Ended 30 September 2026","cat":"Financial Results","url":"https://dps.psx.com.pk/download/document/290305.pdf","kind":"PDF"},{"date":"Nov 27, 2026","t":1795762800000,"title":"Certified Resolutions Passed in the 72nd AGM","cat":"Others","url":"https://dps.psx.com.pk/download/document/290238.pdf","kind":"PDF"},{"date":"Nov 20, 2026","t":1795158000000,"title":"Board Meeting","cat":"Board Meetings","url":"https://dps.psx.com.pk/download/document/289552.pdf","kind":"PDF"},{"date":"Nov 12, 2026","t":1794466800000,"title":"APPOINTMENT OF CHIEF FINANCIAL OFFICER","cat":"Others","url":"https://dps.psx.com.pk/download/document/289106.pdf","kind":"PDF"},{"date":"Nov 6, 2026","t":1793948400000,"title":"Notice of Annual General Meeting","cat":"Board Meetings","url":"https://dps.psx.com.pk/download/document/288782.pdf","kind":"PDF"},{"date":"Nov 6, 2026","t":1793948400000,"title":"SSGC | Sui Southern Gas Company Limited - Annual Report 2026","cat":"Others","url":null,"kind":null},{"date":"Nov 6, 2026","t":1793948400000,"title":"Deposit of Unclaimed Dividend into The Federal Consolidated Fund","cat":"Others","url":"https://dps.psx.com.pk/download/document/288804.pdf","kind":"PDF"}]},"SNGP":{"symbol":"SNGP","name":"Sui Northern Gas Pipelines Limited","short":"SNGPL","sector":"OIL & GAS MARKETING COMPANIES","price":86.5,"ldcp":87.13,"change":-0.63,"changePct":-0.72,"open":87.4,"volume":208873,"day":{"low":86.24,"high":87.51},"week52":{"low":83.2,"high":128},"asOf":"Fri, Dec 11, 2026 1:55 PM","notices":[{"date":"Dec 10, 2026","t":1796886000000,"title":"Corporate Briefing Session","cat":"Others","url":"https://dps.psx.com.pk/download/image/290887-1.gif","kind":"Image"},{"date":"Dec 9, 2026","t":1796799600000,"title":"Credit of final cash dividend","cat":"Others","url":"https://dps.psx.com.pk/download/document/290843.pdf","kind":"PDF"},{"date":"Dec 4, 2026","t":1796367600000,"title":"General Meetings / Briefing Sessions","cat":"Board Meetings","url":"https://dps.psx.com.pk/download/document/290608.pdf","kind":"PDF"},{"date":"Dec 3, 2026","t":1796281200000,"title":"Notice of Corporate Briefing Session","cat":"Others","url":"https://dps.psx.com.pk/download/document/290540.pdf","kind":"PDF"},{"date":"Nov 30, 2026","t":1796022000000,"title":"DISCLOSURE OF MATERIAL INFORMATION FORMATION OF A WHOLLY OWNED SUBSIDIARY FOR THE LPG BUSINESS","cat":"Others","url":"https://dps.psx.com.pk/download/document/290349.pdf","kind":"PDF"},{"date":"Nov 30, 2026","t":1796022000000,"title":"POSTPONEMENT OF ELECTION OF DIRECTORS UNDER SECTION 158(2) OF THE COMPANIES ACT, 2017","cat":"Others","url":"https://dps.psx.com.pk/download/document/290346.pdf","kind":"PDF"},{"date":"Nov 27, 2026","t":1795762800000,"title":"Transmission of Quarterly Financial Statements for the Period Ended September 30, 2026","cat":"Financial Results","url":"https://dps.psx.com.pk/download/document/290267.pdf","kind":"PDF"},{"date":"Nov 27, 2026","t":1795762800000,"title":"Financial Results for the 1st Quarter Accounts for the period ended September 30, 2026","cat":"Financial Results","url":"https://dps.psx.com.pk/download/document/290265.pdf","kind":"PDF"}]},"PSO":{"symbol":"PSO","name":"Pakistan State Oil Company Limited","short":"PSO","sector":"OIL & GAS MARKETING COMPANIES","price":352.25,"ldcp":352.07,"change":0.18,"changePct":0.05,"open":352.1,"volume":312567,"day":{"low":351.02,"high":353.3},"week52":{"low":320.11,"high":506.75},"asOf":"Fri, Dec 11, 2026 1:55 PM","notices":[{"date":"Dec 9, 2026","t":1796799600000,"title":"Update regarding Board of Management","cat":"Others","url":"https://dps.psx.com.pk/download/document/290845.pdf","kind":"PDF"},{"date":"Nov 26, 2026","t":1795676400000,"title":"Dissemination of video recording of Corporate Briefing Session 2026","cat":"Others","url":"https://dps.psx.com.pk/download/image/290124-1.gif","kind":"Image"},{"date":"Nov 24, 2026","t":1795503600000,"title":"Presentation of Corporate Briefing Session - June 2026","cat":"Others","url":"https://dps.psx.com.pk/download/document/289819.pdf","kind":"PDF"},{"date":"Nov 20, 2026","t":1795158000000,"title":"Notice of Corporate Briefing Session","cat":"Others","url":"https://dps.psx.com.pk/download/document/289639.pdf","kind":"PDF"},{"date":"Nov 11, 2026","t":1794380400000,"title":"Credit of Final Cash Dividend","cat":"Others","url":"https://dps.psx.com.pk/download/document/289031.pdf","kind":"PDF"},{"date":"Oct 30, 2026","t":1793343600000,"title":"Transmission of Quarterly Report for the period ended September 30, 2026","cat":"Financial Results","url":"https://dps.psx.com.pk/download/document/287807.pdf","kind":"PDF"},{"date":"Oct 29, 2026","t":1793257200000,"title":"Financial Results for the Quarter ended September 30, 2026","cat":"Financial Results","url":"https://dps.psx.com.pk/download/document/287596.pdf","kind":"PDF"},{"date":"Oct 22, 2026","t":1792652400000,"title":"Board Meeting","cat":"Board Meetings","url":"https://dps.psx.com.pk/download/document/286464.pdf","kind":"PDF"}]},"APL":{"symbol":"APL","name":"Attock Petroleum Limited","short":"Attock Petroleum","sector":"OIL & GAS MARKETING COMPANIES","price":566.99,"ldcp":567.13,"change":-0.14,"changePct":-0.02,"open":567.5,"volume":2898,"day":{"low":563.34,"high":567.5},"week52":{"low":485,"high":646},"asOf":"Fri, Dec 11, 2026 1:55 PM","notices":[{"date":"Nov 19, 2026","t":1795071600000,"title":"Dissemination Of Video Recording Of Corporate Briefing Session","cat":"Others","url":"https://dps.psx.com.pk/download/image/289481-1.gif","kind":"Image"},{"date":"Nov 16, 2026","t":1794812400000,"title":"Presentation of Corporate Briefing Session","cat":"Others","url":"https://dps.psx.com.pk/download/document/289221.pdf","kind":"PDF"},{"date":"Nov 10, 2026","t":1794294000000,"title":"Notice of Corporate Briefing Session","cat":"Others","url":"https://dps.psx.com.pk/download/document/288912.pdf","kind":"PDF"},{"date":"Oct 29, 2026","t":1793257200000,"title":"Transmission of Quarterly Financial Statements for the Period Ended September 30, 2026","cat":"Financial Results","url":"https://dps.psx.com.pk/download/document/287510.pdf","kind":"PDF"},{"date":"Oct 28, 2026","t":1793170800000,"title":"Credit of Final Cash Dividend 2025-26","cat":"Others","url":"https://dps.psx.com.pk/download/document/287177.pdf","kind":"PDF"},{"date":"Oct 20, 2026","t":1792479600000,"title":"Financial Results for the Quarter Ended September 30, 2026","cat":"Financial Results","url":"https://dps.psx.com.pk/download/document/286062.pdf","kind":"PDF"},{"date":"Oct 19, 2026","t":1792393200000,"title":"Board Meeting In Progress","cat":"Board Meetings","url":"https://dps.psx.com.pk/download/document/286040.pdf","kind":"PDF"},{"date":"Oct 19, 2026","t":1792393200000,"title":"CERTIFIED COPY OF THE RESOLUTIONS PASSED AT ANNUAL GENERAL MEETING","cat":"Board Meetings","url":"https://dps.psx.com.pk/download/document/285981.pdf","kind":"PDF"}]},"ATRL":{"symbol":"ATRL","name":"Attock Refinery Limited","short":"Attock Refinery","sector":"REFINERY","price":882,"ldcp":888.28,"change":-6.28,"changePct":-0.71,"open":886.12,"volume":96823,"day":{"low":877,"high":891},"week52":{"low":640.01,"high":1250},"asOf":"Fri, Dec 11, 2026 1:55 PM","notices":[{"date":"Nov 27, 2026","t":1795762800000,"title":"MATERIAL INFORMATION","cat":"Others","url":"https://dps.psx.com.pk/download/document/290171.pdf","kind":"PDF"},{"date":"Nov 10, 2026","t":1794294000000,"title":"Change of Company Secretary","cat":"Others","url":"https://dps.psx.com.pk/download/image/288887-1.gif","kind":"Image"},{"date":"Nov 2, 2026","t":1793602800000,"title":"Dissemination Of Video Recording Of Corporate Briefing Session","cat":"Others","url":"https://dps.psx.com.pk/download/image/288344-1.gif","kind":"Image"},{"date":"Oct 30, 2026","t":1793343600000,"title":"Transmission of Quarterly Financial Statement for the Period Ended September 30, 2026","cat":"Financial Results","url":"https://dps.psx.com.pk/download/document/288061.pdf","kind":"PDF"},{"date":"Oct 29, 2026","t":1793257200000,"title":"Presentation of Corporate Briefing Sessions","cat":"Others","url":"https://dps.psx.com.pk/download/document/287547.pdf","kind":"PDF"},{"date":"Oct 28, 2026","t":1793170800000,"title":"CREDIT OF FINAL CASH DIVIDEND","cat":"Others","url":"https://dps.psx.com.pk/download/document/287314.pdf","kind":"PDF"},{"date":"Oct 20, 2026","t":1792479600000,"title":"FINANCIAL RESULTS FOR THE QUARTER ENDED SEPTEMBER 30, 2026","cat":"Financial Results","url":"https://dps.psx.com.pk/download/document/286077.pdf","kind":"PDF"},{"date":"Oct 19, 2026","t":1792393200000,"title":"RESOLUTION PASSED AT ANNUAL GENERAL MEETING OF THE COMPANY","cat":"Board Meetings","url":"https://dps.psx.com.pk/download/document/286000.pdf","kind":"PDF"}]},"NRL":{"symbol":"NRL","name":"National Refinery Limited","short":"National Refinery","sector":"REFINERY","price":444.2,"ldcp":453.69,"change":-9.49,"changePct":-2.09,"open":454,"volume":291518,"day":{"low":442.5,"high":454},"week52":{"low":259,"high":688.88},"asOf":"Fri, Dec 11, 2026 1:55 PM","notices":[{"date":"Nov 30, 2026","t":1796022000000,"title":"Revised Shariah Disclosures for the year ended June 30, 2026","cat":"Financial Results","url":"https://dps.psx.com.pk/download/document/290321.pdf","kind":"PDF"},{"date":"Nov 27, 2026","t":1795762800000,"title":"Revised Shariah Disclosures for the year ended June 30, 2026 REVOKED","cat":"Financial Results","url":"https://dps.psx.com.pk/download/document/290287.pdf","kind":"PDF"},{"date":"Oct 30, 2026","t":1793343600000,"title":"Transmission of Quarterly Report for the Period Ended September 30, 2026","cat":"Financial Results","url":"https://dps.psx.com.pk/download/document/288283.pdf","kind":"PDF"},{"date":"Oct 23, 2026","t":1792738800000,"title":"Dissemination of Video Recording of Corporate Briefing Session - 2026","cat":"Others","url":"https://dps.psx.com.pk/download/document/286751.pdf","kind":"PDF"},{"date":"Oct 21, 2026","t":1792566000000,"title":"Certified Copy of Resolution Passed in Annual General Meeting","cat":"Board Meetings","url":"https://dps.psx.com.pk/download/document/286327.pdf","kind":"PDF"},{"date":"Oct 19, 2026","t":1792393200000,"title":"Financial Results for the Quarter Ended September 30, 2026","cat":"Financial Results","url":"https://dps.psx.com.pk/download/document/286025.pdf","kind":"PDF"},{"date":"Oct 19, 2026","t":1792393200000,"title":"Corporate Briefing Sessions - 2026","cat":"Others","url":"https://dps.psx.com.pk/download/document/285933.pdf","kind":"PDF"},{"date":"Oct 16, 2026","t":1792134000000,"title":"Notice of Corporate Briefing Session - 2026","cat":"Others","url":"https://dps.psx.com.pk/download/document/285915.pdf","kind":"PDF"}]},"PRL":{"symbol":"PRL","name":"Pakistan Refinery Limited","short":"Pakistan Refinery","sector":"REFINERY","price":80.16,"ldcp":81.36,"change":-1.2,"changePct":-1.47,"open":81.02,"volume":1667692,"day":{"low":79.95,"high":81.29},"week52":{"low":23.2,"high":114.5},"asOf":"Fri, Dec 11, 2026 1:55 PM","notices":[{"date":"Nov 3, 2026","t":1793689200000,"title":"Disclosure of Interest by a Director CEO, or Executive of a listed company and their Spouses and the Substantial Shareholders u/c 5.6.1.(d) of PSX Regulations","cat":"Others","url":"https://dps.psx.com.pk/download/image/288473-1.gif","kind":"Image"},{"date":"Oct 30, 2026","t":1793343600000,"title":"Transmission of Quarterly Report for the Period ended September 30, 2026","cat":"Financial Results","url":"https://dps.psx.com.pk/download/document/287834.pdf","kind":"PDF"},{"date":"Oct 22, 2026","t":1792652400000,"title":"Presentation of Corporate Briefing Session","cat":"Others","url":"https://dps.psx.com.pk/download/document/286459.pdf","kind":"PDF"},{"date":"Oct 21, 2026","t":1792566000000,"title":"Financial Results for the Quarter Ended September 30, 2026","cat":"Financial Results","url":"https://dps.psx.com.pk/download/document/286225.pdf","kind":"PDF"},{"date":"Oct 21, 2026","t":1792566000000,"title":"Certified True Copy of Resolutions Passed in the 66th Annual General Meeting of Pakistan Refinery Limited","cat":"Board Meetings","url":"https://dps.psx.com.pk/download/document/286334.pdf","kind":"PDF"},{"date":"Oct 21, 2026","t":1792566000000,"title":"REQUEST FOR POSTPONEMENT OF ELECTION OF DIRECTORS OF PRL (IMPEDIMENT REPORT) AND ACKNOWLEDGEMENT OF THE SAME BY SECP","cat":"Others","url":"https://dps.psx.com.pk/download/document/286388.pdf","kind":"PDF"},{"date":"Oct 20, 2026","t":1792479600000,"title":"Board Meeting In Progress","cat":"Board Meetings","url":"https://dps.psx.com.pk/download/image/286207-1.gif","kind":"Image"},{"date":"Oct 16, 2026","t":1792134000000,"title":"Board Meeting Rescheduled","cat":"Board Meetings","url":"https://dps.psx.com.pk/download/image/285834-1.gif","kind":"Image"}]}},"indices":[{"name":"KSE100","value":170250.97,"change":-309.8,"changePct":-0.18},{"name":"ALLSHR","value":102729.05,"change":-152.27,"changePct":-0.15},{"name":"OGTI","value":33770.34,"change":12.08,"changePct":0.04}],"errors":[],"asOf":"Fri, Dec 11, 2026 1:07 PM","fetchedAt":"2026-12-11T09:08:06.119Z","source":"https://dps.psx.com.pk"};
+const API = window.PSX_API || 'api/prices';
+// NBP rate sheet and KIBOR, read from their daily PDFs when this page was built.
+let RATES = {"nbp":{"date":"Friday, 11 December 2026","sheet":"231/2026","ready":[{"code":"USD","name":"US Dollar","sell":276.65,"buy":276.15,"restricted":false,"prevSell":276.7},{"code":"EUR","name":"Euro","sell":297.93,"buy":297.39,"restricted":false,"prevSell":301.13},{"code":"JPY","name":"Japanese Yen","sell":1.7119,"buy":1.7088,"restricted":false,"prevSell":1.7174},{"code":"GBP","name":"British Pound","sell":356.96,"buy":356.31,"restricted":false,"prevSell":360.81},{"code":"CHF","name":"Swiss Franc","sell":319.85,"buy":319.27,"restricted":false,"prevSell":324.63},{"code":"CAD","name":"Canadian Dollar","sell":191.99,"buy":191.64,"restricted":false,"prevSell":193.56},{"code":"AUD","name":"Australian Dollar","sell":179.56,"buy":179.23,"restricted":false,"prevSell":182.37},{"code":"SEK","name":"Swedish Krona","sell":26.38,"buy":26.33,"restricted":false,"prevSell":26.77},{"code":"NOK","name":"Norwegian Krone","sell":27.8,"buy":27.75,"restricted":false,"prevSell":28.12},{"code":"DKK","name":"Danish Krone","sell":39.86,"buy":39.79,"restricted":false,"prevSell":40.29},{"code":"NZD","name":"New Zealand Dollar","sell":147.99,"buy":147.72,"restricted":true,"prevSell":150.24},{"code":"SGD","name":"Singapore Dollar","sell":213.06,"buy":212.67,"restricted":false,"prevSell":214.19},{"code":"HKD","name":"Hong Kong Dollar","sell":35.33,"buy":35.27,"restricted":false,"prevSell":35.34},{"code":"KRW","name":"Korean Won","sell":0.2079,"buy":0.2075,"restricted":false,"prevSell":0.2099},{"code":"CNY","name":"Chinese Yuan","sell":41.39,"buy":41.32,"restricted":false,"prevSell":41.47},{"code":"MYR","name":"Malaysian Ringgit","sell":66.37,"buy":66.25,"restricted":true,"prevSell":66.94},{"code":"THB","name":"Thai Baht","sell":8.13,"buy":8.12,"restricted":true,"prevSell":8.19},{"code":"AED","name":"UAE Dirham","sell":75.33,"buy":75.19,"restricted":false,"prevSell":75.34},{"code":"SAR","name":"Saudi Riyal","sell":73.7,"buy":73.57,"restricted":false,"prevSell":73.7},{"code":"QAR","name":"Qatari Riyal","sell":76.07,"buy":75.93,"restricted":true,"prevSell":76.08},{"code":"KWD","name":"Kuwaiti Dinar","sell":894.29,"buy":892.68,"restricted":true,"prevSell":894.46}],"cash":[{"code":"USD","sell":278.03,"buy":275.05},{"code":"GBP","sell":358.74,"buy":354.51},{"code":"EUR","sell":299.42,"buy":295.89},{"code":"JPY","sell":1.7204,"buy":1.7001},{"code":"SAR","sell":74.07,"buy":73.19},{"code":"AED","sell":75.71,"buy":74.81}],"sofr":[{"tenor":"1M","rate":4.1918},{"tenor":"3M","rate":4.2951},{"tenor":"6M","rate":4.4676}],"url":"https://www.nbp.com.pk/RateSheetFiles/NBP-RateSheet-11-12-2026.pdf","day":"2026-12-11","prevDate":"Thursday, 10 December 2026"},"kibor":{"date":"10-Dec-2026","tenors":[{"tenor":"1 Week","bid":11.9,"offer":12.4,"prevBid":11.89,"prevOffer":12.39},{"tenor":"2 Week","bid":11.91,"offer":12.41,"prevBid":11.9,"prevOffer":12.4},{"tenor":"1 Month","bid":11.95,"offer":12.45,"prevBid":11.94,"prevOffer":12.44},{"tenor":"3 Month","bid":12.16,"offer":12.41,"prevBid":12.05,"prevOffer":12.3},{"tenor":"6 Month","bid":12.33,"offer":12.58,"prevBid":12.26,"prevOffer":12.51},{"tenor":"9 Month","bid":12.35,"offer":12.85,"prevBid":12.33,"prevOffer":12.83},{"tenor":"1 Year","bid":12.4,"offer":12.9,"prevBid":12.37,"prevOffer":12.87}],"url":"https://www.sbp.org.pk/assets/document/kibor-rates-10-december-2026.pdf","day":"2026-12-10","prevDate":"9-Dec-2026"},"fetchedAt":"2026-12-11T09:08:14.504Z"};
+// Brent crude when this page was built; replaced by the live feed where there is one.
+let BRENT = {"name":"Brent crude","symbol":"BZ=F","currency":"USD","price":84.63,"prevClose":90.18,"change":-5.550000305175786,"changePct":-6.1543582683457245,"dayHigh":89.53,"dayLow":85.58,"week52":{"low":58.72,"high":126.1},"month":[{"t":1794373200000,"close":92.76},{"t":1794459600000,"close":95.82},{"t":1794546000000,"close":95.84},{"t":1794805200000,"close":92.44},{"t":1794891600000,"close":93.14},{"t":1794978000000,"close":91.95},{"t":1795064400000,"close":91.98},{"t":1795150800000,"close":92.57},{"t":1795410000000,"close":89.37},{"t":1795496400000,"close":91.4},{"t":1795582800000,"close":94.61},{"t":1795789800000,"close":95.44},{"t":1796014800000,"close":95.66},{"t":1796101200000,"close":94.79},{"t":1796187600000,"close":95.33},{"t":1796274000000,"close":92.94},{"t":1796360400000,"close":91.63},{"t":1796619600000,"close":89.89},{"t":1796706000000,"close":90.75},{"t":1796792400000,"close":89.7},{"t":1796878800000,"close":90.18},{"t":1796965200000,"close":84.63}],"asOf":"2026-12-11T08:57:42.000Z","fetchedAt":"2026-12-11T09:07:52.717Z"};
+const BRENT_API = window.BRENT_API || 'api/brent';
+const RATES_API = window.RATES_API || 'api/rates';
+const FX_MAIN = ['USD','EUR','GBP','SAR','AED','CNY','JPY','CHF'];
+const IDX = {KSE100:'KSE-100',ALLSHR:'All Share',OGTI:'Oil & Gas index (OGTI)'};
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f = (n, d=2) => n == null ? '—' : Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const sg = (n, d=2) => n == null ? '—' : (n > 0 ? '+' : n < 0 ? '−' : '') + f(Math.abs(n), d);
+const dir = n => n > 0 ? 'up' : n < 0 ? 'down' : 'flat';
+const ar = n => n > 0 ? '▲' : n < 0 ? '▼' : '■';
+const pkt = () => new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Karachi'}));
+function marketOpen(){const d=pkt(),w=d.getDay(),m=d.getHours()*60+d.getMinutes();if(w===0||w===6)return false;if(w===5)return (m>=555&&m<=720)||(m>=870&&m<=990);return m>=570&&m<=930}
+const pos = (v, r) => r && r.high > r.low ? Math.max(0, Math.min(100, (v - r.low) / (r.high - r.low) * 100)) : 50;
+let data = null, mode = 'snap';
+
+$('#dt').textContent = new Date().toLocaleDateString('en-GB', innerWidth < 560 ? {weekday:'short',day:'numeric',month:'short'} : {weekday:'short',day:'numeric',month:'short',year:'numeric'});
+
+function rangeHtml(label, r, cur, close){
+  if (!r) return '';
+  return `${label}<span style="float:right">${f(r.low)} – ${f(r.high)}</span>
+    <div class="t" role="img" aria-label="${label}: ${f(r.low)} to ${f(r.high)}, now ${f(cur)}">${close!=null?`<span class="c" style="left:${pos(close,r)}%"></span>`:''}<span class="k" style="left:${pos(cur,r)}%"></span></div>
+    <div class="e"><span>Low</span><span>${close!=null?'Tick = last day close · ':''}High</span></div>`;
+}
+
+function render(){
+  const q = data.quotes, m = q.MARI;
+  if (!m) return;
+  const live = mode === 'live', feed = mode === 'feed', open = marketOpen();
+  $('#pill').className = 'pill ' + (live ? (open ? 'live' : '') : feed ? (open ? 'live' : '') : 'snap');
+  $('#pill span').textContent = live ? (open ? 'Live' : 'Market closed') : feed ? (open ? 'Live · hourly' : 'Market closed') : 'Snapshot';
+  $('#price').textContent = f(m.price);
+  const c = $('#chg'); c.className = 'chg num ' + dir(m.change);
+  c.textContent = `${ar(m.change)} ${sg(m.change)} (${sg(m.changePct)}%)`;
+  $('#ldcp').textContent = f(m.ldcp);
+  $('#open').textContent = f(m.open);
+  $('#vol').textContent = m.volume == null ? '—' : f(m.volume, 0);
+  $('#dayR').innerHTML = rangeHtml("Today's range", m.day, m.price, m.ldcp);
+  $('#wkR').innerHTML = rangeHtml('52-week range', m.week52, m.price, null);
+
+  const peers = ['OGDC','PPL','POL'].map(s => q[s]).filter(Boolean);
+  const avg = peers.reduce((a,x)=>a+x.changePct,0) / (peers.length || 1);
+  const gap = m.changePct - avg;
+  const verb = m.changePct > 0 ? `up ${f(m.changePct)}%` : m.changePct < 0 ? `down ${f(Math.abs(m.changePct))}%` : 'unchanged';
+  $('#finding').textContent = peers.length
+    ? `Mari is ${verb} today, ${Math.abs(gap) < 0.1 ? 'in line with' : gap > 0 ? 'ahead of' : 'behind'} its E&P peers (average ${sg(avg)}%).`
+    : `Mari is ${verb} today.`;
+
+  // Boards
+  $('#boards').innerHTML = data.groups.map(g => `
+    <div class="card board"><h3>${esc(g.name)}</h3><p class="note">${esc(g.note)}</p>
+    ${g.symbols.map(s => q[s]).filter(Boolean).map(x => `
+      <div class="row ${x.symbol==='MARI'?'me':''}" title="${esc(x.name)}">
+        <div class="n">${esc(x.short)}<span class="s">${esc(x.symbol)}</span>${x.stale?'<span class="stale">old price</span>':''}</div>
+        <div class="p num">${f(x.price)}</div>
+        <div class="lc num">Last close ${f(x.ldcp)}</div>
+        <div class="d num ${dir(x.changePct)}">${ar(x.changePct)} ${sg(x.change)} · ${sg(x.changePct)}%</div>
+        ${x.day?`<div class="mini" aria-hidden="true"><i style="left:${pos(x.ldcp,x.day)}%"></i><b style="left:${pos(x.price,x.day)}%"></b></div>`:''}
+      </div>`).join('')}
+    </div>`).join('');
+
+  $('#idx').innerHTML = (data.indices||[]).map(i => `<div class="card"><span>${esc(IDX[i.name]||i.name)}</span><b class="num">${f(i.value)}</b><span class="num ${dir(i.changePct)}" style="font-weight:600">${ar(i.changePct)} ${sg(i.change)} (${sg(i.changePct)}%)</span></div>`).join('');
+
+  const missing = (data.errors||[]).length ? ` Not updated this round: ${data.errors.map(esc).join(', ')}.` : '';
+  $('#src').innerHTML = `Sources: share prices and notices from Pakistan Stock Exchange company pages (dps.psx.com.pk); exchange rates from the National Bank of Pakistan daily rate sheet; KIBOR from the State Bank of Pakistan; Brent crude (ICE front-month futures) from Yahoo Finance, about 10 minutes behind the exchange. PSX time: ${esc(m.asOf||'—')} PKT. ` +
+    (live ? `Refreshes every minute while the market is open, every 10 minutes otherwise.` :
+     feed ? `Prices are fetched from PSX about every hour during market hours and appear here on their own. Last fetched ${esc(new Date(data.fetchedAt).toLocaleString('en-GB',{timeZone:'Asia/Karachi',hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'}))} PKT.` :
+     `This is a saved snapshot: live prices need the dashboard's price server (see README).`) + missing;
+  renderNotices();
+  drawChart();
+}
+
+let ntFilter = 'ep';
+function renderNotices(){
+  const groups = data.groups;
+  const opts = [...groups.map(g => [g.id, g.id === 'ep' ? 'Mari & E&P peers' : g.name]), ['all','All companies'], ['MARI','Mari only']];
+  $('#ntChips').innerHTML = opts.map(([v,l]) => `<button type="button" data-v="${esc(v)}" aria-pressed="${v===ntFilter}">${esc(l)}</button>`).join('');
+  const syms = ntFilter === 'all' ? groups.flatMap(g => g.symbols) : ntFilter === 'MARI' ? ['MARI'] : (groups.find(g => g.id === ntFilter)?.symbols || []);
+  const now = Date.now();
+  const list = syms.flatMap(s => (data.quotes[s]?.notices || []).map(n => ({...n, s, co: data.quotes[s].short})))
+    .sort((a,b) => b.t - a.t).slice(0, 12);
+  $('#notices').innerHTML = list.length ? list.map(n => {
+    const isNew = now - n.t < 7 * 864e5;
+    return `<a class="nt ${n.s==='MARI'?'me':''}" ${n.url ? `href="${esc(n.url)}" target="_blank" rel="noopener"` : ''} title="Open on PSX">
+      <div class="dt num">${esc(n.date)}</div>
+      <div><div class="co">${esc(n.co === n.s ? n.s : n.co + ' · ' + n.s)}${isNew?'<span class="new">NEW</span>':''}</div><div class="ti">${esc(n.title)}</div><div class="ca">${esc(n.cat)}</div></div>
+      <div class="go">${n.url ? `${esc(n.kind||'Open')} ↗` : ''}</div></a>`;
+  }).join('') + (list.length > 6 ? `<button type="button" class="ntmore">Show all ${list.length} notices</button>` : '') : `<p class="sub" style="padding:12px 0">No notices found on PSX for these companies.</p>`;
+}
+document.addEventListener('click', e => { if (e.target.closest('.ntmore')) { $('#notices').classList.remove('short'); return; } });
+// Highlight the section in view in the sticky menu.
+{ const links = [...document.querySelectorAll('.jump a')], io = new IntersectionObserver(es => es.forEach(en => { if (!en.isIntersecting) return;
+    links.forEach(l => { const on = l.getAttribute('href') === '#' + en.target.id; l.classList.toggle('on', on); if (on) { const w = l.parentElement; w.scrollTo({left: l.offsetLeft - 16, behavior: 'smooth'}); } }); }), {rootMargin:'-70px 0px -70% 0px'});
+  links.forEach(l => { const t = document.querySelector(l.getAttribute('href')); if (t) io.observe(t); }); }
+document.addEventListener('click', e => { const b = e.target.closest('#ntChips button'); if (!b) return; ntFilter = b.dataset.v; $('#notices').classList.add('short'); renderNotices(); });
+
+const todayPk = () => { const d = pkt(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const shortDay = day => day ? new Date(day + 'T00:00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'}) : '';
+function renderRates(){
+  const n = RATES && RATES.nbp, k = RATES && RATES.kibor, today = todayPk();
+  // Strip in the band
+  const usd = n && n.ready.find(r => r.code === 'USD');
+  const k3 = k && k.tenors.find(t => t.tenor === '3 Month'), k6 = k && k.tenors.find(t => t.tenor === '6 Month');
+  const bp = (a, b) => a == null || b == null ? '' : Math.round((a - b) * 100);
+  const kpi = (lbl, val, em) => `<div class="kpi"><span>${lbl}</span><b>${val}</b><em>${em}</em></div>`;
+  $('#kpis').innerHTML = brentHtml() +
+    kpi('USD · NBP selling (TT)', usd ? f(usd.sell) : '—', usd ? `Buying ${f(usd.buy)} · ${esc(shortDay(n.day))}` : 'Not available') +
+    kpi('USD · NBP cash selling', (() => { const c = n && n.cash.find(r => r.code === 'USD'); return c ? f(c.sell) : '—'; })(),
+        (() => { const c = n && n.cash.find(r => r.code === 'USD'); return c ? `Buying ${f(c.buy)}` : 'Not available'; })()) +
+    kpi('3-month KIBOR', k3 ? `${f(k3.bid)} / ${f(k3.offer)}` : '—', k3 ? `Bid / offer % · ${esc(shortDay(k.day))}` : 'Not available') +
+    kpi('6-month KIBOR', k6 ? `${f(k6.bid)} / ${f(k6.offer)}` : '—', k6 ? `Bid / offer % · ${esc(shortDay(k.day))}` : 'Not available');
+
+  // NBP table
+  const fxRow = r => {
+    const dp = r.sell < 10 ? 4 : 2, ch = r.prevSell != null ? r.sell - r.prevSell : null;
+    return `<tr class="${r.code==='USD'?'hl':''}"><td><b>${esc(r.code)}</b><span class="c">${esc(r.name)}${r.restricted?' *':''}</span></td>
+      <td>${f(r.buy, dp)}</td><td><b>${f(r.sell, dp)}</b></td>
+      <td class="d ${ch==null?'flat':dir(Math.round(ch*10**dp))}">${ch==null?'—':sg(ch, dp)}</td></tr>`;
+  };
+  const head = `<thead><tr><th>Currency</th><th>Buying</th><th>Selling</th><th>Change</th></tr></thead>`;
+  if (n) {
+    const main = FX_MAIN.map(c => n.ready.find(r => r.code === c)).filter(Boolean), rest = n.ready.filter(r => !FX_MAIN.includes(r.code));
+    $('#fx').innerHTML = `<h3>NBP exchange rates</h3>
+      <p class="note">Ready (TT) rates in rupees, ${esc(n.date || shortDay(n.day))}${n.sheet?` · sheet ${esc(n.sheet)}`:''}. Change is selling rate vs the ${esc(n.prevDate ? 'previous sheet' : 'last sheet')}.</p>
+      ${n.day !== today ? `<p class="warn">Today's NBP sheet isn't out yet. These are the ${esc(shortDay(n.day))} rates.</p>` : ''}
+      <table class="t num">${head}<tbody>${main.map(fxRow).join('')}</tbody></table>
+      ${rest.length ? `<details class="more"><summary>All ${n.ready.length} currencies</summary><table class="t num">${head}<tbody>${rest.map(fxRow).join('')}</tbody></table>
+        <p class="note">* NBP lists these but doesn't offer them to customers.</p></details>` : ''}
+      ${n.cash.length ? `<h3 style="margin-top:14px">Cash (currency notes)</h3>
+        <table class="t num"><thead><tr><th>Currency</th><th>Buying</th><th>Selling</th></tr></thead><tbody>${n.cash.map(r => `<tr><td><b>${esc(r.code)}</b></td><td>${f(r.buy, r.sell<10?4:2)}</td><td><b>${f(r.sell, r.sell<10?4:2)}</b></td></tr>`).join('')}</tbody></table>` : ''}`;
+  } else $('#fx').innerHTML = `<h3>NBP exchange rates</h3><p class="note">The NBP rate sheet couldn't be read this time.</p>`;
+
+  // KIBOR table
+  if (k) {
+    $('#kibor').innerHTML = `<h3>KIBOR · bid and offer</h3>
+      <p class="note">${esc(k.date || shortDay(k.day))}, % a year. Change in basis points vs ${esc(k.prevDate || 'the previous day')}.</p>
+      ${k.day !== today ? `<p class="warn">SBP publishes today's KIBOR late morning. Showing ${esc(shortDay(k.day))} until it's out.</p>` : ''}
+      <table class="t num"><thead><tr><th>Tenor</th><th>Bid</th><th>Offer</th><th>Change</th></tr></thead><tbody>
+      ${k.tenors.map(t => { const c = bp(t.offer, t.prevOffer); return `<tr class="${/^(3|6) Month$/.test(t.tenor)?'hl':''}"><td><b>${esc(t.tenor)}</b></td><td>${f(t.bid)}</td><td><b>${f(t.offer)}</b></td>
+        <td class="d ${c===''?'flat':dir(c)}">${c===''?'—':(c>0?'+':c<0?'−':'')+Math.abs(c)+' bp'}</td></tr>`; }).join('')}
+      </tbody></table>
+      <p class="note" style="margin-top:10px">Source: State Bank of Pakistan (data: Refinitiv). 3- and 6-month rows highlighted: the usual benchmarks for loans.</p>`;
+  } else $('#kibor').innerHTML = `<h3>KIBOR · bid and offer</h3><p class="note">The SBP KIBOR sheet couldn't be read this time.</p>`;
+}
+function brentHtml(){
+  const b = BRENT;
+  if (!b) return `<div class="kpi brent"><div class="bx"><span>Brent crude · USD a barrel</span><b>—</b><em>Not available</em></div></div>`;
+  const pts = (b.month || []).map(d => d.close).concat(b.price);
+  let spark = '';
+  if (pts.length > 2) {
+    const lo = Math.min(...pts), hi = Math.max(...pts), W = 200, H = 46, sx = i => i / (pts.length - 1) * W, sy = v => H - 4 - (v - lo) / ((hi - lo) || 1) * (H - 8);
+    spark = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Brent over the last month: ${f(pts[0])} to ${f(b.price)} dollars">
+      <polyline fill="none" stroke="#9fd0ff" stroke-width="2" vector-effect="non-scaling-stroke" points="${pts.map((v,i)=>`${sx(i).toFixed(1)},${sy(v).toFixed(1)}`).join(' ')}"/>
+      <circle cx="${W}" cy="${sy(b.price)}" r="3.5" fill="#fff"/></svg>`;
+  }
+  const t = new Date(b.asOf).toLocaleString('en-GB',{timeZone:'Asia/Karachi',hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'});
+  return `<div class="kpi brent"><div class="bx"><span>Brent crude · USD a barrel</span><b><small>$</small>${f(b.price)}</b>
+      <div class="bc ${dir(b.change)}">${ar(b.change)} ${sg(b.change)} (${sg(b.changePct)}%)</div></div>
+    <div>${spark}<em>Last month · ${esc(t)} PKT${b.stale ? ' · old price' : ''}</em></div></div>`;
+}
+async function loadBrent(){
+  try {
+    if (location.protocol === 'file:') throw 0;
+    const r = await fetch(BRENT_API, {cache:'no-store'});
+    if (!r.ok) throw 0;
+    const d = await r.json(); if (typeof d.price !== 'number') throw 0;
+    BRENT = d; renderRates();
+  } catch (e) { /* keep built-in price */ }
+}
+loadBrent(); setInterval(loadBrent, 5 * 60e3);
+async function loadRates(){
+  try {
+    if (location.protocol === 'file:') throw 0;
+    const r = await fetch(RATES_API, {cache:'no-store'});
+    if (!r.ok) throw 0;
+    const d = await r.json();
+    if (d && (d.nbp || d.kibor)) RATES = { nbp: d.nbp || RATES?.nbp || null, kibor: d.kibor || RATES?.kibor || null, fetchedAt: d.fetchedAt };
+  } catch (e) { /* keep built-in rates */ }
+  renderRates();
+}
+renderRates(); loadRates(); setInterval(loadRates, 30 * 60e3);
+
+function drawChart(){
+  const el = $('#chart'); if (!data) return;
+  const rows = data.groups.flatMap(g => g.symbols.map(s => data.quotes[s]).filter(Boolean).map(x => ({...x, g: g.name})));
+  const W = el.clientWidth || 600, narrow = W < 520;
+  const rowH = 30, gapG = 0, top = 0, gH = 26, labW = narrow ? 92 : 150, valW = 62;
+  const groupsN = data.groups.length;
+  const H = top + rows.length * rowH + groupsN * gH + 22;
+  const mx = Math.max(0.5, ...rows.map(r => Math.abs(r.changePct || 0))) * 1.1;
+  const x0 = labW + (W - labW - valW) / 2, half = (W - labW - valW) / 2;
+  const sx = v => x0 + (v / mx) * half;
+  let y = top, out = '', lastG = null;
+  rows.forEach(r => {
+    if (r.g !== lastG) { out += `<text x="8" y="${y+gH-8}" font-size="12" font-weight="600" fill="var(--ink3)">${esc(r.g)}</text>`; y += gH; }
+    lastG = r.g;
+    const v = r.changePct || 0, x = Math.min(sx(0), sx(v)), w = Math.max(2, Math.abs(sx(v) - sx(0)));
+    const me = r.symbol === 'MARI';
+    if (me) out += `<rect x="0" y="${y}" width="${W}" height="${rowH}" rx="8" fill="var(--mari)"/>`;
+    out += `<text x="8" y="${y+rowH/2+5}" font-size="14" font-weight="${me?700:500}" fill="var(--ink)">${esc(narrow ? r.symbol : r.short)}</text>`;
+    out += `<rect x="${x}" y="${y+7}" width="${w}" height="${rowH-14}" rx="4" fill="var(--${dir(v)==='flat'?'flat':dir(v)})"/>`;
+    const tx = v >= 0 ? sx(v) + 6 : sx(v) - 6;
+    out += `<text x="${tx}" y="${y+rowH/2+5}" font-size="13" font-weight="600" text-anchor="${v>=0?'start':'end'}" fill="var(--ink2)" class="num">${sg(v)}%</text>`;
+    out += `<rect x="0" y="${y}" width="${W}" height="${rowH}" fill="transparent" data-s="${esc(r.symbol)}"/>`;
+    y += rowH;
+  });
+  out = `<line x1="${sx(0)}" x2="${sx(0)}" y1="0" y2="${y}" stroke="var(--ink3)" stroke-width="1"/>` + out +
+        `<text x="${sx(0)}" y="${y+16}" font-size="12" text-anchor="middle" fill="var(--ink3)">0%</text>`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Bar chart of today's percentage change for ${rows.length} companies">${out}</svg>`;
+  el.querySelectorAll('[data-s]').forEach(n => {
+    const x = data.quotes[n.dataset.s];
+    const show = e => { const t=$('#tip'); t.innerHTML=`<b>${esc(x.name)}</b><br>Now ${f(x.price)} · last close ${f(x.ldcp)}<br>${sg(x.change)} (${sg(x.changePct)}%)`; t.style.opacity=1;
+      const p=e.touches?e.touches[0]:e; t.style.left=Math.min(innerWidth-t.offsetWidth-8,Math.max(8,p.clientX-t.offsetWidth/2))+'px'; t.style.top=(p.clientY-t.offsetHeight-12)+'px'; };
+    n.addEventListener('mousemove', show); n.addEventListener('touchstart', show, {passive:true});
+    n.addEventListener('mouseleave', ()=>$('#tip').style.opacity=0); n.addEventListener('touchend', ()=>setTimeout(()=>$('#tip').style.opacity=0,1500));
+  });
+}
+
+let timer, feedData = null;
+// Prices saved into this page's storage by a scheduled fetch (used on the claude.ai link, where the page cannot call PSX).
+(async () => {
+  try {
+    const db = window.claude && await window.claude.use('db');
+    if (!db) return;
+    db.doc('psx/latest').onSnapshot(snap => {
+      if (!snap.exists) return;
+      const d = snap.data().data;
+      if (!d || !d.quotes || !d.quotes.MARI) return;
+      if (new Date(d.fetchedAt) <= new Date(SNAPSHOT.fetchedAt)) return; // built-in prices are newer
+      feedData = d;
+      if (mode !== 'live') { data = d; mode = 'feed'; render(); }
+    }, () => {});
+  } catch (e) { /* storage not available here */ }
+})();
+async function load(){
+  const b = $('#refresh'); b.disabled = true;
+  try {
+    if (location.protocol === 'file:') throw 0;
+    const r = await fetch(API, {cache:'no-store'});
+    if (!r.ok) throw 0;
+    const d = await r.json(); if (!d.quotes || !d.quotes.MARI) throw 0;
+    data = d; mode = 'live';
+  } catch (e) { if (feedData) { data = feedData; mode = 'feed'; } else if (!data) { data = SNAPSHOT; mode = 'feed'; } }
+  render();
+  b.disabled = false;
+  clearTimeout(timer); timer = setTimeout(load, marketOpen() ? 60e3 : 600e3);
+}
+$('#refresh').addEventListener('click', load);
+const chartRO = new ResizeObserver(() => drawChart()); chartRO.observe($('#chart'));
+load();
+}
+</script>
+</body>
+</html>
