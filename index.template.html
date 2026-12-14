@@ -85,7 +85,8 @@ h2{font-size:22px;margin:26px 0 4px;line-height:1.2}
 .mini b{position:absolute;top:50%;width:9px;height:9px;border-radius:50%;background:var(--ink);transform:translate(-50%,-50%)}
 .mini i{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink3)}
 .stale{font-size:11px;color:var(--down);font-weight:600;margin-left:6px}
-.idx{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.idx{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:900px){.idx{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:560px){.idx{grid-template-columns:1fr}}
 .idx .card b{display:block;font-size:24px}
 .idx .card span{font-size:14px;color:var(--ink2)}
@@ -222,7 +223,7 @@ section[id],h2[id]{scroll-margin-top:64px}
   </div>
 
   <h2 id="s-idx">Market indices</h2>
-  <p class="sub">KSE-100, All Share and the Oil &amp; Gas index.</p>
+  <p class="sub">KSE-100, All Share, the Oil &amp; Gas index and Mari's market cap.</p>
   <div class="idx" id="idx"></div>
 
   <p class="src" id="src"></p>
@@ -298,7 +299,7 @@ function render(){
       </div>`).join('')}
     </div>`).join('');
 
-  $('#idx').innerHTML = (data.indices||[]).map(i => `<div class="card"><span>${esc(IDX[i.name]||i.name)}</span><b class="num">${f(i.value)}</b><span class="num ${dir(i.changePct)}" style="font-weight:600">${ar(i.changePct)} ${sg(i.change)} (${sg(i.changePct)}%)</span></div>`).join('');
+  $('#idx').innerHTML = (data.indices||[]).map(i => `<div class="card"><span>${esc(IDX[i.name]||i.name)}</span><b class="num">${f(i.value)}</b><span class="num ${dir(i.changePct)}" style="font-weight:600">${ar(i.changePct)} ${sg(i.change)} (${sg(i.changePct)}%)</span></div>`).join('') + mcapCard();
 
   const missing = (data.errors||[]).length ? ` Not updated this round: ${data.errors.map(esc).join(', ')}.` : '';
   $('#src').innerHTML = `Sources: share prices and notices from Pakistan Stock Exchange company pages (dps.psx.com.pk); the US dollar rate from the National Bank of Pakistan daily rate sheet; KIBOR from the State Bank of Pakistan; Brent crude (ICE front-month futures) from Yahoo Finance, about 10 minutes behind the exchange. PSX time: ${esc(m.asOf||'—')} PKT. ` +
@@ -310,6 +311,14 @@ function render(){
 }
 
 let ntFilter = 'ep';
+// Mari market cap as PSX shows it (Equity Profile), in rupee billions, with a US dollar figure at NBP's TT selling rate
+function mcapCard(){
+  const m = data.quotes && data.quotes.MARI; if (!m || !m.marketCap) return '';
+  const usd = (RATES && RATES.nbp && (RATES.nbp.ready||[]).find(r => r.code === 'USD')) || null;
+  const rate = usd && (usd.sell || usd.buy);
+  return `<div class="card" id="mcap"><span>Mari market cap (PSX)</span><b class="num">Rs ${f(m.marketCap/1e9)} bn</b><span class="num">${rate ? '≈ US$ ' + f(m.marketCap/rate/1e9) + ' bn · ' : ''}${m.shares ? f(m.shares/1e6,1) + ' m shares' : ''}</span></div>`;
+}
+
 function renderNotices(){
   const groups = data.groups;
   const opts = [...groups.map(g => [g.id, g.id === 'ep' ? 'Mari & E&P peers' : g.name]), ['all','All companies'], ['MARI','Mari only']];
@@ -336,6 +345,7 @@ document.addEventListener('click', e => { const b = e.target.closest('#ntChips b
 const todayPk = () => { const d = pkt(); const w = d.getDay(); if (w === 6) d.setDate(d.getDate() - 1); if (w === 0) d.setDate(d.getDate() - 2); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
 const shortDay = day => day ? new Date(day + 'T00:00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'}) : '';
 function renderRates(){
+  { const mc = document.getElementById('mcap'); if (mc && data) mc.outerHTML = mcapCard(); }
   const n = RATES && RATES.nbp, k = RATES && RATES.kibor, today = todayPk();
   // Strip in the band
   const usd = n && n.ready.find(r => r.code === 'USD');
