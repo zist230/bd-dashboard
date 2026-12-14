@@ -264,7 +264,8 @@ const sg = (n, d=2) => n == null ? '—' : (n > 0 ? '+' : n < 0 ? '−' : '') + 
 const dir = n => n > 0 ? 'up' : n < 0 ? 'down' : 'flat';
 const ar = n => n > 0 ? '▲' : n < 0 ? '▼' : '■';
 const pkt = () => new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Karachi'}));
-function marketOpen(){const d=pkt(),w=d.getDay(),m=d.getHours()*60+d.getMinutes();if(w===0||w===6)return false;if(w===5)return (m>=555&&m<=720)||(m>=870&&m<=990);return m>=570&&m<=930}
+// Dashboard's live window: Mon-Fri, 9:00 AM to 4:15 PM Pakistan time. After that it shows PSX closing prices.
+function marketOpen(){const d=pkt(),w=d.getDay(),m=d.getHours()*60+d.getMinutes();if(w===0||w===6)return false;return m>=540&&m<=975}
 const pos = (v, r) => r && r.high > r.low ? Math.max(0, Math.min(100, (v - r.low) / (r.high - r.low) * 100)) : 50;
 let data = null, mode = 'snap';
 
@@ -282,7 +283,7 @@ function render(){
   if (!m) return;
   const live = mode === 'live', feed = mode === 'feed', open = marketOpen();
   $('#pill').className = 'pill ' + (live ? (open ? 'live' : '') : feed ? (open ? 'live' : '') : 'snap');
-  $('#pill span').textContent = live ? (open ? 'Live' : 'Market closed') : feed ? (open ? 'Live · every 10 min' : 'Market closed') : 'Snapshot';
+  $('#pill span').textContent = live ? (open ? 'Live' : 'Market closed') : feed ? (open ? 'Live · every 10 min' : 'Closing prices') : 'Snapshot';
   $('#price').textContent = f(m.price); renderMcapUsd();
   const c = $('#chg'); c.className = 'chg num ' + dir(m.change);
   c.textContent = `${ar(m.change)} ${sg(m.change)} (${sg(m.changePct)}%)`;

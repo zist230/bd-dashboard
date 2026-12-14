@@ -2,8 +2,12 @@ name: Refresh dashboard
 
 on:
   schedule:
-    # Every 10 minutes, Mon-Fri, 04:00-11:59 UTC = 9 AM - 5 PM Pakistan time
-    - cron: '*/10 4-11 * * 1-5'
+    # Live: every 10 minutes, Mon-Fri, 9:00 AM - 4:10 PM Pakistan time (04:00-11:10 UTC)
+    - cron: '*/10 4-10 * * 1-5'
+    - cron: '0,10 11 * * 1-5'
+    # Closing prices: 4:45 PM and 5:30 PM Pakistan time (after Friday's 4:30 PM close too)
+    - cron: '45 11 * * 1-5'
+    - cron: '30 12 * * 1-5'
   workflow_dispatch: {}
 
 permissions:
