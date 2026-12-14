@@ -46,6 +46,11 @@ button{font:inherit;color:inherit}
 .lbl{font-size:14px;color:#c9d7e6}
 .price{font-size:clamp(52px,11vw,88px);font-weight:700;line-height:1;letter-spacing:-1.5px;margin:6px 0 8px}
 .price small{font-size:.3em;font-weight:600;color:#c9d7e6;letter-spacing:0;margin-right:6px;vertical-align:.9em}
+.prow{display:flex;align-items:center;gap:14px 22px;flex-wrap:wrap}
+.mcu{border-left:2px solid rgba(255,255,255,.25);padding-left:18px;margin-bottom:10px}
+.mcu span{display:block;font-size:13px;color:#c9d7e6;font-weight:600}
+.mcu b{display:block;font-size:clamp(26px,5vw,36px);font-weight:700;line-height:1.1}
+.mcu small{display:block;font-size:12px;color:#c9d7e6}
 .chg{display:inline-flex;align-items:center;gap:8px;font-size:20px;font-weight:700;padding:4px 12px;border-radius:10px;white-space:nowrap}
 .chg.up{background:rgba(60,224,122,.16);color:#6ff0a0}.chg.down{background:rgba(255,107,107,.16);color:#ff9a9a}.chg.flat{background:rgba(255,255,255,.1)}
 .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
@@ -178,7 +183,10 @@ section[id],h2[id]{scroll-margin-top:64px}
     <div class="hero">
       <div>
         <div class="lbl">MARI share price · Pakistan Stock Exchange</div>
-        <div class="price num" aria-live="polite"><small>PKR</small><span id="price">—</span></div>
+        <div class="prow">
+          <div class="price num" aria-live="polite"><small>PKR</small><span id="price">—</span></div>
+          <div class="mcu num" id="mcapUsd"></div>
+        </div>
         <span class="chg num" id="chg">—</span>
         <div class="facts num">
           <div class="fact"><span>Last day close</span><b id="ldcp">—</b></div>
@@ -223,7 +231,7 @@ section[id],h2[id]{scroll-margin-top:64px}
   </div>
 
   <h2 id="s-idx">Market indices</h2>
-  <p class="sub">KSE-100, All Share, the Oil &amp; Gas index and Mari's market cap.</p>
+  <p class="sub">KSE-100, All Share, the Oil &amp; Gas index and Mari's market cap in rupees.</p>
   <div class="idx" id="idx"></div>
 
   <p class="src" id="src"></p>
@@ -269,7 +277,7 @@ function render(){
   const live = mode === 'live', feed = mode === 'feed', open = marketOpen();
   $('#pill').className = 'pill ' + (live ? (open ? 'live' : '') : feed ? (open ? 'live' : '') : 'snap');
   $('#pill span').textContent = live ? (open ? 'Live' : 'Market closed') : feed ? (open ? 'Live · every 10 min' : 'Market closed') : 'Snapshot';
-  $('#price').textContent = f(m.price);
+  $('#price').textContent = f(m.price); renderMcapUsd();
   const c = $('#chg'); c.className = 'chg num ' + dir(m.change);
   c.textContent = `${ar(m.change)} ${sg(m.change)} (${sg(m.changePct)}%)`;
   $('#ldcp').textContent = f(m.ldcp);
@@ -311,12 +319,19 @@ function render(){
 }
 
 let ntFilter = 'ep';
-// Mari market cap as PSX shows it (Equity Profile), in rupee billions, with a US dollar figure at NBP's TT selling rate
+// Mari market cap as PSX shows it (Equity Profile). Bottom card in rupees; the band shows it in US dollars
+// at the average of NBP's TT buying and selling rates for the dollar.
 function mcapCard(){
-  const m = data.quotes && data.quotes.MARI; if (!m || !m.marketCap) return '';
-  const usd = (RATES && RATES.nbp && (RATES.nbp.ready||[]).find(r => r.code === 'USD')) || null;
-  const rate = usd && (usd.sell || usd.buy);
-  return `<div class="card" id="mcap"><span>Mari market cap (PSX)</span><b class="num">Rs ${f(m.marketCap/1e9)} bn</b><span class="num">${rate ? '≈ US$ ' + f(m.marketCap/rate/1e9) + ' bn · ' : ''}${m.shares ? f(m.shares/1e6,1) + ' m shares' : ''}</span></div>`;
+  const m = data && data.quotes && data.quotes.MARI; if (!m || !m.marketCap) return '';
+  return `<div class="card" id="mcap"><span>Mari market cap (PSX)</span><b class="num">Rs ${f(m.marketCap/1e9)} bn</b><span class="num">${m.shares ? f(m.shares/1e6,1) + ' m shares' : ''}</span></div>`;
+}
+function renderMcapUsd(){
+  const el = document.getElementById('mcapUsd'); if (!el) return;
+  const m = data && data.quotes && data.quotes.MARI;
+  const u = RATES && RATES.nbp && (RATES.nbp.ready||[]).find(r => r.code === 'USD');
+  if (!m || !m.marketCap || !u || !u.buy || !u.sell) { el.innerHTML = ''; return; }
+  const rate = (u.buy + u.sell) / 2;
+  el.innerHTML = `<span>Market cap</span><b>US$ ${f(m.marketCap/rate/1e9)} bn</b><small>at Rs ${f(rate)} per $ (NBP average)</small>`;
 }
 
 function renderNotices(){
@@ -345,7 +360,7 @@ document.addEventListener('click', e => { const b = e.target.closest('#ntChips b
 const todayPk = () => { const d = pkt(); const w = d.getDay(); if (w === 6) d.setDate(d.getDate() - 1); if (w === 0) d.setDate(d.getDate() - 2); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
 const shortDay = day => day ? new Date(day + 'T00:00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'}) : '';
 function renderRates(){
-  { const mc = document.getElementById('mcap'); if (mc && data) mc.outerHTML = mcapCard(); }
+  { const mc = document.getElementById('mcap'); if (mc && data) mc.outerHTML = mcapCard(); renderMcapUsd(); }
   const n = RATES && RATES.nbp, k = RATES && RATES.kibor, today = todayPk();
   // Strip in the band
   const usd = n && n.ready.find(r => r.code === 'USD');
