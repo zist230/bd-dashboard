@@ -337,7 +337,7 @@ function renderMcapUsd(){
   const u = RATES && RATES.nbp && (RATES.nbp.ready||[]).find(r => r.code === 'USD');
   if (!m || !m.marketCap || !u || !u.buy || !u.sell) { el.innerHTML = ''; return; }
   const rate = (u.buy + u.sell) / 2;
-  el.innerHTML = `<span>Market cap</span><b>US$ ${f(m.marketCap/rate/1e9)} bn</b><small>at Rs ${f(rate)} per $ = average of NBP TT buying ${f(u.buy)} &amp; selling ${f(u.sell)}</small>`;
+  el.innerHTML = `<span>Market cap (USD)</span><b>US$ ${f(m.marketCap/rate/1e9)} bn</b>`;
 }
 
 function renderNotices(){
