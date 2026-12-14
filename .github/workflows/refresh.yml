@@ -1,0 +1,36 @@
+name: Refresh dashboard
+
+on:
+  schedule:
+    # Every 10 minutes, Mon-Fri, 04:00-11:59 UTC = 9 AM - 5 PM Pakistan time
+    - cron: '*/10 4-11 * * 1-5'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Build page with fresh prices
+        run: node build.mjs || (sleep 20 && node build.mjs)
+      - name: Publish if changed
+        run: |
+          git config user.name "dashboard-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html rates-last.json
+          if git diff --cached --quiet; then echo "No change"; exit 0; fi
+          git commit -m "Prices $(TZ=Asia/Karachi date '+%d %b %H:%M') PKT"
+          git pull --rebase -q origin main && git push origin main
