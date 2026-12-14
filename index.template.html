@@ -51,6 +51,12 @@ button{font:inherit;color:inherit}
 .mcu span{display:block;font-size:13px;color:#c9d7e6;font-weight:600}
 .mcu b{display:block;font-size:clamp(26px,5vw,36px);font-weight:700;line-height:1.1}
 .mcu small{display:block;font-size:12px;color:#c9d7e6;max-width:230px}
+@media (max-width:560px){
+  .prow{flex-wrap:nowrap;gap:12px}
+  .prow .price{font-size:44px;letter-spacing:-1px}
+  .mcu{padding-left:12px;margin-bottom:0}
+  .mcu span{font-size:11px}.mcu b{font-size:20px}.mcu small{font-size:10px;max-width:130px}
+}
 .chg{display:inline-flex;align-items:center;gap:8px;font-size:20px;font-weight:700;padding:4px 12px;border-radius:10px;white-space:nowrap}
 .chg.up{background:rgba(60,224,122,.16);color:#6ff0a0}.chg.down{background:rgba(255,107,107,.16);color:#ff9a9a}.chg.flat{background:rgba(255,255,255,.1)}
 .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
