@@ -50,7 +50,7 @@ button{font:inherit;color:inherit}
 .mcu{border-left:2px solid rgba(255,255,255,.25);padding-left:18px;margin-bottom:10px}
 .mcu span{display:block;font-size:13px;color:#c9d7e6;font-weight:600}
 .mcu b{display:block;font-size:clamp(26px,5vw,36px);font-weight:700;line-height:1.1}
-.mcu small{display:block;font-size:12px;color:#c9d7e6}
+.mcu small{display:block;font-size:12px;color:#c9d7e6;max-width:230px}
 .chg{display:inline-flex;align-items:center;gap:8px;font-size:20px;font-weight:700;padding:4px 12px;border-radius:10px;white-space:nowrap}
 .chg.up{background:rgba(60,224,122,.16);color:#6ff0a0}.chg.down{background:rgba(255,107,107,.16);color:#ff9a9a}.chg.flat{background:rgba(255,255,255,.1)}
 .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
@@ -331,7 +331,7 @@ function renderMcapUsd(){
   const u = RATES && RATES.nbp && (RATES.nbp.ready||[]).find(r => r.code === 'USD');
   if (!m || !m.marketCap || !u || !u.buy || !u.sell) { el.innerHTML = ''; return; }
   const rate = (u.buy + u.sell) / 2;
-  el.innerHTML = `<span>Market cap</span><b>US$ ${f(m.marketCap/rate/1e9)} bn</b><small>at Rs ${f(rate)} per $ (NBP average)</small>`;
+  el.innerHTML = `<span>Market cap</span><b>US$ ${f(m.marketCap/rate/1e9)} bn</b><small>at Rs ${f(rate)} per $ = average of NBP TT buying ${f(u.buy)} &amp; selling ${f(u.sell)}</small>`;
 }
 
 function renderNotices(){
