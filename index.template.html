@@ -46,16 +46,19 @@ button{font:inherit;color:inherit}
 .lbl{font-size:14px;color:#c9d7e6}
 .price{font-size:clamp(52px,11vw,88px);font-weight:700;line-height:1;letter-spacing:-1.5px;margin:6px 0 8px}
 .price small{font-size:.3em;font-weight:600;color:#c9d7e6;letter-spacing:0;margin-right:6px;vertical-align:.9em}
-.prow{display:flex;align-items:center;gap:14px 22px;flex-wrap:wrap}
-.mcu{border-left:2px solid rgba(255,255,255,.25);padding-left:18px;margin-bottom:10px}
-.mcu span{display:block;font-size:13px;color:#c9d7e6;font-weight:600}
-.mcu b{display:block;font-size:clamp(26px,5vw,36px);font-weight:700;line-height:1.1}
-.mcu small{display:block;font-size:12px;color:#c9d7e6;max-width:230px}
+.prow{display:flex;align-items:center;gap:22px;flex-wrap:nowrap}
+.prow .price,.mcu b{font-size:clamp(40px,5.6vw,76px)}
+@media (max-width:760px){.prow .price,.mcu b{font-size:clamp(30px,10vw,60px)}}
+.mcu{border-left:2px solid rgba(255,255,255,.25);padding-left:20px;margin:6px 0 8px}
+.mcu span{display:block;font-size:14px;color:#c9d7e6;font-weight:600;margin-bottom:2px}
+.mcu b{display:block;font-weight:700;line-height:1;letter-spacing:-1.5px}
+.mcu b small{font-size:.3em;font-weight:600;color:#c9d7e6;letter-spacing:0;margin-right:6px;vertical-align:.9em}
+.mcu b small.u{margin:0 0 0 6px}
 @media (max-width:560px){
   .prow{flex-wrap:nowrap;gap:12px}
-  .prow .price{font-size:44px;letter-spacing:-1px}
-  .mcu{padding-left:12px;margin-bottom:0}
-  .mcu span{font-size:11px}.mcu b{font-size:20px}.mcu small{font-size:10px;max-width:130px}
+  .prow .price,.mcu b{font-size:clamp(30px,10vw,44px);letter-spacing:-1px}
+  .mcu{padding-left:12px}
+  .mcu span{font-size:11px}
 }
 .chg{display:inline-flex;align-items:center;gap:8px;font-size:20px;font-weight:700;padding:4px 12px;border-radius:10px;white-space:nowrap}
 .chg.up{background:rgba(60,224,122,.16);color:#6ff0a0}.chg.down{background:rgba(255,107,107,.16);color:#ff9a9a}.chg.flat{background:rgba(255,255,255,.1)}
@@ -104,13 +107,17 @@ h2{font-size:22px;margin:26px 0 4px;line-height:1.2}
 .idx .card span.up{color:var(--up)}.idx .card span.down{color:var(--down)}
 .src{font-size:13px;color:var(--ink3);margin-top:22px;line-height:1.6}
 /* Rates */
-.kpis{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(4,minmax(0,1fr));gap:10px;margin-top:22px;padding-top:18px;border-top:1px solid rgba(255,255,255,.14)}
-@media (max-width:1000px){.kpis{grid-template-columns:1fr 1fr}.kpi.brent{grid-column:1/-1}}
-.kpi.brent{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:center}
-.kpi.brent .bx b small{font-size:.6em;color:#c9d7e6;margin-right:3px}
-.kpi.brent .bc{font-size:14px;font-weight:700;white-space:nowrap}
+.kpis{display:grid;gap:10px;margin-top:16px}
+.kpi.brent{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 18px;align-items:center;padding:12px 16px}
+.kpi.brent span{font-size:15px}
+.kpi.brent .bx b{font-size:40px;line-height:1.1}
+.kpi.brent .bx b small{font-size:.5em;color:#c9d7e6;margin-right:4px}
+.kpi.brent .bc{font-size:18px;font-weight:700;white-space:nowrap}
 .kpi.brent .bc.up{color:#6ff0a0}.kpi.brent .bc.down{color:#ff9a9a}
-.kpi.brent svg{display:block;width:100%;height:46px}
+.kpi.brent svg{display:block;width:100%;height:60px}
+.kpi.brent em{font-size:13px}
+.kpi2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:560px){.kpi.brent .bx b{font-size:32px}.kpi.brent .bc{font-size:16px}.kpi.brent svg{height:50px}}
 .kpi{background:rgba(255,255,255,.07);border-radius:12px;padding:10px 12px}
 .kpi span{display:block;font-size:13px;color:#c9d7e6}
 .kpi b{font-size:22px;font-weight:700;white-space:nowrap}
@@ -194,6 +201,7 @@ section[id],h2[id]{scroll-margin-top:64px}
           <div class="mcu num" id="mcapUsd"></div>
         </div>
         <span class="chg num" id="chg">—</span>
+        <div class="kpis num" id="kpis" aria-label="Brent crude, US dollar rate and 6-month KIBOR today"></div>
         <div class="facts num">
           <div class="fact"><span>Last day close</span><b id="ldcp">—</b></div>
           <div class="fact"><span>Open</span><b id="open">—</b></div>
@@ -206,7 +214,6 @@ section[id],h2[id]{scroll-margin-top:64px}
         <div class="rng num" id="wkR"></div>
       </div>
     </div>
-    <div class="kpis num" id="kpis" aria-label="Brent crude, rupee and money market today"></div>
   </div>
 </section>
 
@@ -338,7 +345,7 @@ function renderMcapUsd(){
   const u = RATES && RATES.nbp && (RATES.nbp.ready||[]).find(r => r.code === 'USD');
   if (!m || !m.marketCap || !u || !u.buy || !u.sell) { el.innerHTML = ''; return; }
   const rate = (u.buy + u.sell) / 2;
-  el.innerHTML = `<span>Market cap (USD)</span><b>US$ ${f(m.marketCap/rate/1e9)} bn</b>`;
+  el.innerHTML = `<span>Market cap</span><b><small>US$</small>${f(m.marketCap/rate/1e9)}<small class="u">bn</small></b>`;
 }
 
 function renderNotices(){
@@ -374,12 +381,9 @@ function renderRates(){
   const k3 = k && k.tenors.find(t => t.tenor === '3 Month'), k6 = k && k.tenors.find(t => t.tenor === '6 Month');
   const bp = (a, b) => a == null || b == null ? '' : Math.round((a - b) * 100);
   const kpi = (lbl, val, em) => `<div class="kpi"><span>${lbl}</span><b>${val}</b><em>${em}</em></div>`;
-  $('#kpis').innerHTML = brentHtml() +
-    kpi('USD · NBP selling (TT)', usd ? f(usd.sell) : '—', usd ? `Buying ${f(usd.buy)} · ${esc(shortDay(n.day))}` : 'Not available') +
-    kpi('USD · NBP cash selling', (() => { const c = n && n.cash.find(r => r.code === 'USD'); return c ? f(c.sell) : '—'; })(),
-        (() => { const c = n && n.cash.find(r => r.code === 'USD'); return c ? `Buying ${f(c.buy)}` : 'Not available'; })()) +
-    kpi('3-month KIBOR', k3 ? `${f(k3.bid)} / ${f(k3.offer)}` : '—', k3 ? `Bid / offer % · ${esc(shortDay(k.day))}` : 'Not available') +
-    kpi('6-month KIBOR', k6 ? `${f(k6.bid)} / ${f(k6.offer)}` : '—', k6 ? `Bid / offer % · ${esc(shortDay(k.day))}` : 'Not available');
+  $('#kpis').innerHTML = brentHtml() + '<div class="kpi2">' +
+    kpi('USD to PKR · NBP (TT)', usd ? `${f(usd.buy)} / ${f(usd.sell)}` : '—', usd ? `Buying / selling · ${esc(shortDay(n.day))}` : 'Not available') +
+    kpi('6-month KIBOR', k6 ? `${f(k6.bid)} / ${f(k6.offer)}` : '—', k6 ? `Bid / ask % · ${esc(shortDay(k.day))}` : 'Not available') + '</div>';
 
   // NBP table
   const fxRow = r => {
